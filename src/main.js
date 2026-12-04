@@ -30,6 +30,10 @@
     { key: "embedDepth", type: "number", default: 3, title: "Maximale Embed-Tiefe", description: "Zwischen 1 und 6." },
     { key: "linkedRefs", type: "boolean", default: false, title: "Verlinkte Referenzen anhängen",
       description: "Hängt am Ende der Seite die Blöcke an, die auf diese Seite verweisen." },
+
+    { key: "hDev", type: "heading", title: "Entwickler", description: "" },
+    { key: "devMode", type: "boolean", default: false, title: "Entwicklerbefehle anzeigen",
+      description: "Zeigt „Debug-Dump“ in der Command Palette (wirkt nach Neuladen des Plugins)." },
   ];
 
 
@@ -52,13 +56,21 @@
     if (settings.saveMode === "auto" && settings.folder && settings.folder.trim()) {
       var dir = settings.folder.trim().replace(/\\/g, "/").replace(/\/+$/, "");
       var path = dir + "/" + filename;
-      await window.parent.apis.writeFileBytes(path, bytes);
-      if (settings.openAfterSave) {
-        try { await window.parent.apis.openPath(path); } catch (e) { logseq.UI.showMsg("PDF gespeichert, konnte aber nicht geöffnet werden.", "warning"); }
+      var written = false;
+      try {
+        await window.parent.apis.writeFileBytes(path, bytes);
+        written = true;
+      } catch (e) {
+        logseq.UI.showMsg("Automatisches Speichern nicht möglich, bitte Speicherort wählen.", "warning", { timeout: 6000 });
       }
-      return path;
+      if (written) {
+        if (settings.openAfterSave) {
+          try { await window.parent.apis.openPath(path); } catch (e) { logseq.UI.showMsg("PDF gespeichert, konnte aber nicht geöffnet werden.", "warning"); }
+        }
+        return path;
+      }
     }
-    if (settings.saveMode === "auto") logseq.UI.showMsg("Kein Zielordner gesetzt, frage stattdessen nach dem Speicherort.", "warning");
+    if (settings.saveMode === "auto" && !(settings.folder && settings.folder.trim())) logseq.UI.showMsg("Kein Zielordner gesetzt, frage stattdessen nach dem Speicherort.", "warning");
     var handle = await window.showSaveFilePicker({ suggestedName: filename, types: [{ description: "PDF", accept: { "application/pdf": [".pdf"] } }] });
     var w = await handle.createWritable();
     await w.write(bytes);
@@ -70,6 +82,11 @@
     var settings = logseq.settings || {};
     var report = { time: new Date().toISOString() };
     try {
+      var graph = await logseq.App.getCurrentGraph();
+      if (graph && graph.url && !/^logseq_db_/.test(graph.url)) {
+        logseq.UI.showMsg("Dieses Plugin funktioniert nur mit Logseq-DB-Graphen. Der aktuelle Graph ist kein DB-Graph.", "warning", { timeout: 8000 });
+        return;
+      }
       if (!pageRef) {
         var cur = await logseq.Editor.getCurrentPage();
         if (!cur || !cur.uuid) { logseq.UI.showMsg("Keine Seite geöffnet.", "warning"); return; }
@@ -102,10 +119,16 @@
     }
   }
 
-  function main() {
+  async function main() {
     logseq.useSettingsSchema(SCHEMA);
+    try {
+      var info = await logseq.App.getInfo();
+      if (info && info.supportDb === false) logseq.UI.showMsg("PDF Export (DB): Diese Logseq-Version unterstützt keine DB-Graphen.", "warning", { timeout: 8000 });
+    } catch (e) {}
     logseq.App.registerCommandPalette({ key: "pdf-export-page", label: "PDF Export: Aktuelle Seite als PDF" }, function () { return exportPage(null); });
-    logseq.App.registerCommandPalette({ key: "pdf-export-debug", label: "PDF Export: Debug-Dump (Entwickler)" }, function () { return window.PdfExportDebug.dump(); });
+    if ((logseq.settings || {}).devMode) {
+      logseq.App.registerCommandPalette({ key: "pdf-export-debug", label: "PDF Export: Debug-Dump (Entwickler)" }, function () { return window.PdfExportDebug.dump(); });
+    }
     logseq.App.registerPageMenuItem("Als PDF exportieren", function (e) { return exportPage((e && (e.page || e.uuid)) || null); });
   }
 

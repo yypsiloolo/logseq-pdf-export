@@ -1,0 +1,30 @@
+name: publish
+
+# Wird beim Anlegen eines Tags wie v0.1.0 ausgeführt: baut das Plugin-Paket (zip)
+# und hängt es an das GitHub-Release. Das Logseq-Marketplace verlangt dieses Zip.
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Paket zusammenstellen
+        run: |
+          NAME=${{ github.event.repository.name }}
+          mkdir -p "dist/$NAME"
+          cp -r index.html package.json icon.png lsplugin.user.js src vendor README.md LICENSE "dist/$NAME/"
+          (cd dist && zip -r "../$NAME.zip" "$NAME")
+
+      - name: Release mit Zip anlegen
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ github.event.repository.name }}.zip
+          generate_release_notes: true

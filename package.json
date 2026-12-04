@@ -1,17 +1,24 @@
 {
   "name": "logseq-pdf-export",
-  "version": "0.0.1",
-  "description": "Export Logseq DB pages as PDF (spike)",
+  "version": "0.1.0",
+  "description": "Export Logseq DB graph pages as clean PDF files (page numbers, tables, queries, embeds, images).",
   "main": "index.html",
   "private": true,
   "logseq": {
     "id": "logseq-pdf-export",
     "title": "PDF Export (DB)",
-    "icon": "./icon.svg"
+    "icon": "./icon.png"
   },
   "license": "MIT",
   "dependencies": {
     "@logseq/libs": "^0.3.6",
     "pdfmake": "^0.3.16"
-  }
+  },
+  "keywords": [
+    "logseq",
+    "plugin",
+    "pdf",
+    "export",
+    "db"
+  ]
 }
