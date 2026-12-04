@@ -108,9 +108,56 @@ async function printDom() {
   console.log("[pdf-spike] print", res);
 }
 
+
+function treeToList(blocks) {
+  return {
+    ul: blocks.map((b) => {
+      const text = (b.content || b.title || "").split("\n")[0] || " ";
+      const kids = b.children && b.children.length ? treeToList(b.children) : null;
+      return kids ? { stack: [{ text }, kids] } : { text };
+    }),
+  };
+}
+
+async function makePdf() {
+  const r = { time: new Date().toISOString() };
+  r.pdfmake = typeof window.pdfMake;
+  const page = await logseq.Editor.getCurrentPage();
+  const tree = (await logseq.Editor.getCurrentPageBlocksTree()) || [];
+  const doc = {
+    pageSize: "A4",
+    pageMargins: [50, 50, 50, 60],
+    content: [{ text: page ? page.title : "?", style: "h1" }, treeToList(tree)],
+    styles: { h1: { fontSize: 22, bold: true, margin: [0, 0, 0, 12] } },
+    defaultStyle: { fontSize: 11 },
+    footer: (cur, total) => ({ text: "Seite " + cur + " / " + total, alignment: "center", fontSize: 9, margin: [0, 20, 0, 0] }),
+  };
+  r.bytes = await attempt(async () => {
+    const buf = await window.pdfMake.createPdf(doc).getBuffer();
+    window.__pdfBytes = buf;
+    return buf.length;
+  });
+  const bytes = window.__pdfBytes;
+  r.writeFileBytesSource = await attempt(() => String(window.parent.apis.writeFileBytes).slice(0, 400));
+  r.writeFileBytes = await attempt(async () => {
+    const path = "C:/Users/carlo/.logseq/storages/logseq-pdf-export/spike-test.pdf";
+    return await window.parent.apis.writeFileBytes(path, bytes);
+  });
+  r.savePicker = await attempt(async () => {
+    const h = await window.showSaveFilePicker({ suggestedName: "spike-test.pdf", types: [{ accept: { "application/pdf": [".pdf"] } }] });
+    const w = await h.createWritable();
+    await w.write(bytes);
+    await w.close();
+    return "gespeichert";
+  });
+  await attempt(() => logseq.FileStorage.setItem("probe2.json", JSON.stringify(r, null, 2)));
+  logseq.UI.showMsg("PDF-Test: bytes=" + (r.bytes.ok ? r.bytes.value : "FEHLER") + ", writeFileBytes=" + (r.writeFileBytes.ok ? "ok" : "fehler") + ", picker=" + (r.savePicker.ok ? "ok" : "fehler"), "success", { timeout: 10000 });
+}
+
 function main() {
   logseq.App.registerCommandPalette({ key: "pdf-spike-probe", label: "PDF Spike: Probe" }, probe);
   logseq.App.registerCommandPalette({ key: "pdf-spike-print", label: "PDF Spike: Print DOM" }, printDom);
+  logseq.App.registerCommandPalette({ key: "pdf-spike-make", label: "PDF Spike: Make PDF" }, makePdf);
   console.log("[pdf-spike] geladen");
 }
 

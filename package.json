@@ -11,6 +11,7 @@
   },
   "license": "MIT",
   "dependencies": {
-    "@logseq/libs": "^0.3.6"
+    "@logseq/libs": "^0.3.6",
+    "pdfmake": "^0.3.16"
   }
 }
