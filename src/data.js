@@ -128,7 +128,8 @@
   ];
   function colId(x) {
     var v = x && typeof x === "object" ? (x.id !== undefined ? x.id : x.value) : x;
-    return String(v === undefined ? "" : v).replace(/^:/, "").replace(/^logseq\.property\//, "").replace(/^block\//, "");
+    return String(v === undefined ? "" : v).replace(/^:/, "").replace(/^logseq\.property\//, "").replace(/^block\//, "")
+      .replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
   }
   function idList(v) { return (Array.isArray(v) ? v : v ? [v] : []).map(colId).filter(Boolean); }
 
@@ -200,17 +201,24 @@
 
   async function loadRefs(page, ctx, state) {
     var M = root.PdfExportModel;
-    var groups = (await logseq.Editor.getPageLinkedReferences(page.uuid)) || [];
-    if (!Array.isArray(groups)) {
-      note("refs-shape", Object.keys(groups).slice(0, 8).join(","));
-      groups = Array.isArray(groups.result) ? groups.result : Array.isArray(groups.data) ? groups.data : Object.keys(groups).map(function (k) { return groups[k]; });
+    var raw = (await logseq.Editor.getPageLinkedReferences(page.uuid)) || [];
+    // Form A: [[pageEntity, [blocks]], ...]   Form B (Logseq 2.x): { "<seite als Text>": [blocks], ... }
+    var groups = [];
+    if (Array.isArray(raw)) {
+      raw.forEach(function (g) { if (Array.isArray(g) && Array.isArray(g[1])) groups.push({ page: g[0], blocks: g[1] }); });
+    } else if (typeof raw === "object") {
+      Object.keys(raw).forEach(function (k) {
+        var blocks = raw[k];
+        if (!Array.isArray(blocks)) return;
+        groups.push({ page: blocks[0] && blocks[0].page, blocks: blocks });
+      });
     }
+    if (!groups.length && raw && !Array.isArray(raw)) note("refs-shape", Object.keys(raw).slice(0, 3).join(" | ").slice(0, 200));
     var out = [];
     for (var g of groups) {
-      if (!Array.isArray(g)) { note("refs-group-shape", Object.keys(g || {}).slice(0, 8).join(",")); continue; }
-      var pg = g[0] || {};
-      var blocks = (g[1] || []).map(function (b) { return { uuid: b.uuid, content: b.content || b.title || "", children: [] }; });
-      out.push({ title: pg.title || pg.originalName || pg.name || "?", blocks: await M.buildBlocks(blocks, ctx, state) });
+      var pg = g.page || {};
+      var blocks = g.blocks.map(function (b) { return { uuid: b.uuid, content: b.content || b.title || "", children: [] }; });
+      out.push({ title: pg.title || pg.rawTitle || pg.originalName || pg.name || "?", blocks: await M.buildBlocks(blocks, ctx, state) });
     }
     return out;
   }
