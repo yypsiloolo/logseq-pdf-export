@@ -1,0 +1,16 @@
+{
+  "name": "logseq-pdf-export",
+  "version": "0.0.1",
+  "description": "Export Logseq DB pages as PDF (spike)",
+  "main": "index.html",
+  "private": true,
+  "logseq": {
+    "id": "logseq-pdf-export",
+    "title": "PDF Export (DB)",
+    "icon": "./icon.svg"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@logseq/libs": "^0.3.6"
+  }
+}
