@@ -69,6 +69,7 @@
   function main() {
     logseq.useSettingsSchema(SCHEMA);
     logseq.App.registerCommandPalette({ key: "pdf-export-page", label: "PDF Export: Aktuelle Seite als PDF" }, function () { return exportPage(null); });
+    logseq.App.registerCommandPalette({ key: "pdf-export-debug", label: "PDF Export: Debug-Dump (Entwickler)" }, function () { return window.PdfExportDebug.dump(); });
     logseq.App.registerPageMenuItem("Als PDF exportieren", function (e) { return exportPage((e && (e.page || e.uuid)) || null); });
   }
 
