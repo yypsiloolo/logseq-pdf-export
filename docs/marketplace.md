@@ -6,10 +6,10 @@ Quelle: README des Repos `logseq/marketplace` (Stand der Recherche: 2026-12-04, 
 - [x] `package.json` mit `logseq.id/title/icon`, Version, Lizenz
 - [x] `icon.png` (128x128), `icon.svg`
 - [x] README mit Funktionsbeschreibung
-- [ ] **Mindestens ein Bild oder GIF in der README** (Pflicht laut Marketplace) -> `docs/images/example.png`
+- [x] Bild in der README (Pflicht laut Marketplace): `docs/images/example.png`
 - [x] `LICENSE` (MIT, Rechteinhaber yypsiloolo)
 - [x] `.github/workflows/publish.yml` (baut bei Tag `v*` das Zip und hängt es ans Release)
-- [ ] GitHub-Repo anlegen und pushen (noch kein Remote gesetzt)
+- [x] GitHub-Repo `yypsiloolo/logseq-pdf-export` angelegt und `master` gepusht (Bild-Commit noch nachpushen)
 - [ ] Tag setzen, z. B. `v0.1.0`; prüfen, dass das Release das Zip als Asset hat (zusätzlich zu "Source code")
 
 ## Im Fork von `logseq/marketplace`

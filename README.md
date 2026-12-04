@@ -4,7 +4,7 @@ Export pages of a **Logseq DB graph** (Logseq 2.x database version) as clean, pr
 
 > Works only with DB graphs. File-based graphs are not supported.
 
-<!-- TODO: add a screenshot or GIF, e.g. docs/images/example.png -->
+![A Logseq page (left) and the exported PDF (right)](docs/images/example.png)
 
 ## Features
 
