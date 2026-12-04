@@ -7,3 +7,4 @@
 - Query-Ergebnisse als Tabelle (mit Sortierung), Node-Embeds, optionale verlinkte Referenzen
 - Speichern unter oder automatisch in einen Ordner, Dateiname-Vorlage
 - Einstellungen für Layout und Inhalt
+- Button in der Werkzeugleiste für den Export der aktuellen Seite

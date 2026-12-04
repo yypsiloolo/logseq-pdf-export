@@ -31,6 +31,10 @@
     { key: "linkedRefs", type: "boolean", default: false, title: "Verlinkte Referenzen anhängen",
       description: "Hängt am Ende der Seite die Blöcke an, die auf diese Seite verweisen." },
 
+    { key: "hUi", type: "heading", title: "Bedienung", description: "" },
+    { key: "toolbarButton", type: "boolean", default: true, title: "Button in der Werkzeugleiste",
+      description: "Zeigt oben rechts einen PDF-Button, der die aktuelle Seite exportiert (wirkt nach Neuladen des Plugins)." },
+
     { key: "hDev", type: "heading", title: "Entwickler", description: "" },
     { key: "devMode", type: "boolean", default: false, title: "Entwicklerbefehle anzeigen",
       description: "Zeigt „Debug-Dump“ in der Command Palette (wirkt nach Neuladen des Plugins)." },
@@ -128,6 +132,16 @@
     logseq.App.registerCommandPalette({ key: "pdf-export-page", label: "PDF Export: Aktuelle Seite als PDF" }, function () { return exportPage(null); });
     if ((logseq.settings || {}).devMode) {
       logseq.App.registerCommandPalette({ key: "pdf-export-debug", label: "PDF Export: Debug-Dump (Entwickler)" }, function () { return window.PdfExportDebug.dump(); });
+    }
+    if ((logseq.settings || {}).toolbarButton !== false) {
+      logseq.provideModel({ exportCurrentPage: function () { return exportPage(null); } });
+      logseq.App.registerUIItem("toolbar", {
+        key: "pdf-export-toolbar",
+        template: '<a class="button" data-on-click="exportCurrentPage" title="Aktuelle Seite als PDF exportieren" style="display:flex;align-items:center;justify-content:center">' +
+          '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' +
+          '<path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z"/>' +
+          '<path d="M9 13h6"/><path d="M9 17h4"/></svg></a>',
+      });
     }
     logseq.App.registerPageMenuItem("Als PDF exportieren", function (e) { return exportPage((e && (e.page || e.uuid)) || null); });
   }

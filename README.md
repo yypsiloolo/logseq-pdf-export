@@ -8,7 +8,7 @@ Export pages of a **Logseq DB graph** (Logseq 2.x database version) as clean, pr
 
 ## Features
 
-- One command exports the current page: **Command Palette → "PDF Export: Aktuelle Seite als PDF"** or the page menu entry **"Als PDF exportieren"**
+- Export the current page with one click: the **toolbar button** (top right), **Command Palette → "PDF Export: Aktuelle Seite als PDF"**, or the page menu entry **"Als PDF exportieren"**
 - Save with a **"Save as" dialog** or **automatically into a folder**; configurable file name template
 - Plain, light layout with **page numbers**; A4 or Letter, portrait or landscape, margins, font size
 - Renders what you see on the page:
@@ -34,6 +34,7 @@ Manual install: download the zip from the latest GitHub release, unzip it, enabl
 | Save | save mode (ask / auto), target folder, file name template (`{title}`, `{date}`, `{datetime}`), open after saving |
 | Page layout | page size, orientation, margin, font size, page numbers and their text |
 | Content | title, properties, tags, queries, embeds, embed depth, linked references |
+| Controls | toolbar button on/off |
 | Developer | show the debug command |
 
 After updating the plugin, reload it so that new settings appear.
