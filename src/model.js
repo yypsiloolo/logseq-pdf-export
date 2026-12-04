@@ -1,0 +1,82 @@
+/* Rohdaten (Block-Baum + Properties) -> neutrales Seitenmodell. Ohne Logseq-Abhängigkeit; die
+ * Logseq-spezifischen Zugriffe kommen als ctx-Funktionen herein (siehe data.js / test/). */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.PdfExportModel = factory();
+})(typeof self !== "undefined" ? self : this, function () {
+  var SHOWN_SYSTEM = {
+    ":logseq.property/priority": "Priorität",
+    ":logseq.property/deadline": "Deadline",
+    ":logseq.property/scheduled": "Scheduled",
+  };
+  var SKIP_EXACT = {
+    ":block/tags": 1, ":logseq.property/status": 1, ":logseq.property/heading": 1,
+    ":logseq.property/created-from-property": 1,
+  };
+
+  function humanize(ident) {
+    var n = String(ident).replace(/^:/, "").split("/").pop();
+    n = n.replace(/-[A-Za-z0-9_]{8}$/, "").replace(/[-_]+/g, " ");
+    return n;
+  }
+
+  function formatValue(v) {
+    if (v === null || v === undefined) return "";
+    if (Array.isArray(v)) return v.map(formatValue).filter(Boolean).join(", ");
+    if (typeof v === "boolean") return v ? "Ja" : "Nein";
+    if (typeof v === "object") return String(v.title || v.value || v.name || v.content || "");
+    return String(v);
+  }
+
+  /** Properties-Objekt -> Zeilen [[Name, Wert], ...] ohne Systemkram */
+  async function propertyRows(props, ctx) {
+    var rows = [];
+    for (var key of Object.keys(props || {})) {
+      if (SKIP_EXACT[key]) continue;
+      if (key.indexOf(":logseq.property.asset/") === 0) continue;
+      var name;
+      if (SHOWN_SYSTEM[key]) name = SHOWN_SYSTEM[key];
+      else if (key.indexOf(":user.property/") === 0) name = (ctx.propName && (await ctx.propName(key))) || humanize(key);
+      else continue; // übrige Systemproperties nicht anzeigen
+      var val = formatValue(props[key]);
+      if (val) rows.push([name, val]);
+    }
+    return rows;
+  }
+
+  function toHeading(v) {
+    if (typeof v === "number" && v >= 1 && v <= 6) return v;
+    var n = parseInt(v, 10);
+    return n >= 1 && n <= 6 ? n : 0;
+  }
+
+  /** ctx: { getProps(uuid)->obj, propName(ident)->string, resolveText(text)->string } */
+  async function buildBlocks(nodes, ctx) {
+    var out = [];
+    for (var n of nodes || []) {
+      if (n[":logseq.property/created-from-property"]) continue; // Property-Wert-Block, wird als Zeile gezeigt
+      var props = (await ctx.getProps(n.uuid)) || {};
+      var tags = props[":block/tags"] || [];
+      var b = {
+        uuid: n.uuid,
+        text: ctx.resolveText ? await ctx.resolveText(n.content || n.title || "") : n.content || "",
+        status: props[":logseq.property/status"] ? formatValue(props[":logseq.property/status"]) : "",
+        heading: toHeading(props[":logseq.property/heading"] || n[":logseq.property/heading"]),
+        tags: (Array.isArray(tags) ? tags : [tags]).map(formatValue).filter(Boolean),
+        props: await propertyRows(props, ctx),
+        children: await buildBlocks(n.children, ctx),
+      };
+      var assetType = n[":logseq.property.asset/type"] || props[":logseq.property.asset/type"];
+      if (assetType) {
+        b.asset = {
+          uuid: n.uuid, ext: formatValue(assetType).toLowerCase(),
+          width: n[":logseq.property.asset/width"], height: n[":logseq.property.asset/height"],
+        };
+      }
+      out.push(b);
+    }
+    return out;
+  }
+
+  return { buildBlocks: buildBlocks, propertyRows: propertyRows, formatValue: formatValue, humanize: humanize };
+});
