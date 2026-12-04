@@ -89,9 +89,19 @@
   }
 
   function blockList(blocks, opts, depth) {
-    var items = blocks.filter(blockHasContent).map(function (b) { return blockNode(b, opts, depth); });
-    if (!items.length) return null;
-    return { ul: items, margin: [0, 1, 0, 1], markerColor: "#666666" };
+    var visible = blocks.filter(blockHasContent);
+    if (!visible.length) return null;
+    var groups = [];
+    visible.forEach(function (b) {
+      var last = groups[groups.length - 1];
+      if (last && last.ordered === !!b.ordered) last.items.push(b);
+      else groups.push({ ordered: !!b.ordered, items: [b] });
+    });
+    var lists = groups.map(function (g) {
+      var items = g.items.map(function (b) { return blockNode(b, opts, depth); });
+      return g.ordered ? { ol: items, margin: [0, 1, 0, 1] } : { ul: items, margin: [0, 1, 0, 1], markerColor: "#666666" };
+    });
+    return lists.length === 1 ? lists[0] : { stack: lists };
   }
 
   /** model: { title, tags[], props[[n,v]], blocks[] } ; opts: { pageSize } */
@@ -109,6 +119,14 @@
     }
     var list = blockList(model.blocks || [], { contentWidth: pageSize === "Letter" ? 490 : 495 }, 0);
     if (list) content.push(list);
+    if (model.refs && model.refs.length) {
+      content.push({ text: "Verlinkte Referenzen", fontSize: 14, bold: true, margin: [0, 18, 0, 4], pageBreak: undefined });
+      model.refs.forEach(function (g) {
+        content.push({ text: g.title, bold: true, color: "#1a5fb4", margin: [0, 6, 0, 2] });
+        var l = blockList(g.blocks, { contentWidth: pageSize === "Letter" ? 490 : 495 }, 0);
+        if (l) content.push(l);
+      });
+    }
     return {
       pageSize: pageSize,
       pageMargins: [50, 50, 50, 55],

@@ -7,6 +7,8 @@
       description: "Absoluter Pfad, z. B. C:\\Users\\name\\Documents\\Logseq-PDFs" },
     { key: "filenameTemplate", type: "string", default: "{title}_{datetime}", title: "Dateiname",
       description: "Platzhalter: {title}, {date}, {datetime}. Die Endung .pdf wird ergänzt." },
+    { key: "linkedRefs", type: "boolean", default: false, title: "Verlinkte Referenzen anhängen",
+      description: "Hängt am Ende der Seite die Blöcke an, die auf diese Seite verweisen." },
     { key: "pageSize", type: "enum", enumChoices: ["A4", "Letter"], enumPicker: "radio", default: "A4", title: "Seitenformat" },
   ];
 
@@ -45,7 +47,7 @@
         pageRef = cur.uuid;
       }
       logseq.UI.showMsg("PDF wird erstellt …", "info", { timeout: 2500 });
-      var model = await window.PdfExportData.loadPage(pageRef);
+      var model = await window.PdfExportData.loadPage(pageRef, { linkedRefs: !!settings.linkedRefs });
       report.title = model.title; report.log = model.log;
       var doc = window.PdfExportRender.buildDoc(model, { pageSize: settings.pageSize || "A4" });
       var bytes = await window.pdfMake.createPdf(doc).getBuffer();

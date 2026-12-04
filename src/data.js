@@ -155,8 +155,21 @@
     return { title: title, isPage: isPage, blocks: await M.buildBlocks(tree.filter(Boolean), ctx, next) };
   }
 
-  /** pageRef: Seitenname oder UUID. Gibt das Seitenmodell zurück. */
-  async function loadPage(pageRef) {
+  async function loadRefs(page, ctx, state) {
+    var M = root.PdfExportModel;
+    var groups = (await logseq.Editor.getPageLinkedReferences(page.uuid)) || [];
+    var out = [];
+    for (var g of groups) {
+      var pg = g[0] || {};
+      var blocks = (g[1] || []).map(function (b) { return { uuid: b.uuid, content: b.content || b.title || "", children: [] }; });
+      out.push({ title: pg.title || pg.originalName || pg.name || "?", blocks: await M.buildBlocks(blocks, ctx, state) });
+    }
+    return out;
+  }
+
+  /** pageRef: Seitenname oder UUID. opts.linkedRefs: Verlinkte Referenzen anhängen. */
+  async function loadPage(pageRef, opts) {
+    opts = opts || {};
     log = [];
     assetCache = {};
     var M = root.PdfExportModel;
@@ -179,9 +192,14 @@
     (Array.isArray(rawTags) ? rawTags : [rawTags]).forEach(function (t) { var v = M.formatValue(t); if (v) tags.push(v); });
     var rows = await M.propertyRows(pageProps, ctx);
 
+    var refs = [];
+    if (opts.linkedRefs) {
+      try { refs = await loadRefs(page, ctx, { stack: [page.uuid] }); } catch (e) { note("refs-error", String(e)); }
+    }
     var graph = await logseq.App.getCurrentGraph();
     await walkAssets(blocks, graph && graph.path);
-    return { title: page.title || page.originalName || page.name, tags: tags, props: rows, blocks: blocks, log: log };
+    for (var rg of refs) await walkAssets(rg.blocks, graph && graph.path);
+    return { refs: refs, title: page.title || page.originalName || page.name, tags: tags, props: rows, blocks: blocks, log: log };
   }
 
   root.PdfExportData = { loadPage: loadPage };

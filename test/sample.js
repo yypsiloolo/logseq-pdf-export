@@ -23,6 +23,11 @@ tree.push({ uuid: "p1", content: "Dringend **fett** und *kursiv*, ~~weg~~, `code
 props.p1 = { ":logseq.property/priority": "Urgent" };
 tree.push({ uuid: "c1", content: "const a = 1;\nconsole.log(a);", ":logseq.property.node/display-type": "code", children: [] });
 tree.push({ uuid: "h1", content: "Mit <ins>unterstrichen</ins>, <b>fett</b>, <mark>markiert</mark> und `Inline-Code`.", children: [] });
+["Erster Punkt", "Zweiter Punkt", "Dritter Punkt"].forEach((t, i) => {
+  tree.push({ uuid: "o" + i, content: t, children: [] });
+  props["o" + i] = { ":logseq.property/order-list-type": "number" };
+});
+tree.push({ uuid: "o9", content: "Normaler Punkt danach", children: [] });
 const ctx = {
   getProps: async (u) => props[u] || {},
   propName: async () => "test eigenschaft",
@@ -37,7 +42,8 @@ const ctx = {
 
 (async () => {
   const blocks = await model.buildBlocks(tree, ctx);
-  const doc = render.buildDoc({ title: fx.page.title, tags: [], props: [], blocks }, { pageSize: "A4" });
+  const refs = [{ title: "Andere Seite", blocks: await model.buildBlocks([{ uuid: "r1", content: "Verweis auf [[Test Page 1]] hier", children: [] }], ctx) }];
+  const doc = render.buildDoc({ title: fx.page.title, tags: [], props: [], blocks, refs }, { pageSize: "A4" });
   const dir = path.join(__dirname, "../node_modules/pdfmake/build/fonts/Roboto");
   pdfmake.addFonts({ Roboto: {
     normal: path.join(dir, "Roboto-Regular.ttf"), bold: path.join(dir, "Roboto-Medium.ttf"),

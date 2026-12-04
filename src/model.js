@@ -70,6 +70,8 @@
         props: await propertyRows(props, ctx),
         children: await buildBlocks(n.children, ctx, state),
       };
+      var ordKey = Object.keys(props).concat(Object.keys(n)).filter(function (k) { return /order-list-type/.test(k); })[0];
+      if (ordKey) b.ordered = true;
       var display = n[":logseq.property.node/display-type"] || props[":logseq.property.node/display-type"];
       if (display) {
         display = formatValue(display);
