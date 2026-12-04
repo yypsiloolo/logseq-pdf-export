@@ -7,7 +7,7 @@ Quelle: README des Repos `logseq/marketplace` (Stand der Recherche: 2026-12-04, 
 - [x] `icon.png` (128x128), `icon.svg`
 - [x] README mit Funktionsbeschreibung
 - [ ] **Mindestens ein Bild oder GIF in der README** (Pflicht laut Marketplace) -> `docs/images/example.png`
-- [ ] `LICENSE` (MIT) mit Name des Rechteinhabers
+- [x] `LICENSE` (MIT, Rechteinhaber yypsiloolo)
 - [x] `.github/workflows/publish.yml` (baut bei Tag `v*` das Zip und hängt es ans Release)
 - [ ] GitHub-Repo anlegen und pushen (noch kein Remote gesetzt)
 - [ ] Tag setzen, z. B. `v0.1.0`; prüfen, dass das Release das Zip als Asset hat (zusätzlich zu "Source code")
@@ -19,8 +19,8 @@ Datei `packages/logseq-pdf-export/manifest.json` (Vorlage, Platzhalter ersetzen)
 {
   "title": "PDF Export (DB)",
   "description": "Export pages of a Logseq DB graph as clean PDF files.",
-  "author": "<NAME>",
-  "repo": "<GITHUB-USER>/<REPO>",
+  "author": "yypsiloolo",
+  "repo": "yypsiloolo/logseq-pdf-export",
   "icon": "./icon.png",
   "supportsDB": true,
   "supportsDBOnly": true

@@ -20,5 +20,10 @@
     "pdf",
     "export",
     "db"
-  ]
+  ],
+  "author": "yypsiloolo",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yypsiloolo/logseq-pdf-export.git"
+  }
 }
