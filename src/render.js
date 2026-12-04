@@ -7,7 +7,7 @@
   var STATUS_COLOR = { done: "#2e7d32", canceled: "#9e9e9e", cancelled: "#9e9e9e", doing: "#e65100", now: "#e65100" };
 
   function blockHasContent(b) {
-    return (b.text && b.text.trim()) || b.status || b.tags.length || b.props.length || b.asset || b.children.some(blockHasContent);
+    return (b.text && b.text.trim()) || b.status || b.tags.length || b.props.length || b.asset || b.query || b.embed || b.children.some(blockHasContent);
   }
 
   function badge(status) {
@@ -38,6 +38,8 @@
         stack.push({ text: "[Bild konnte nicht geladen werden: " + (b.text || b.asset.uuid) + "]", italics: true, color: "#b00020", fontSize: 9 });
       }
     }
+    if (b.query) stack.push(queryNode(b.query));
+    if (b.embed) stack.push(embedNode(b.embed, opts, depth));
     if (b.props.length) {
       stack.push({
         margin: [0, 1, 0, 1],
@@ -52,6 +54,38 @@
     var kids = blockList(b.children, opts, depth + 1);
     if (kids) stack.push(kids);
     return stack.length === 1 ? stack[0] : { stack: stack };
+  }
+
+  var TABLE_LAYOUT = {
+    hLineWidth: function () { return 0.5; }, vLineWidth: function () { return 0; },
+    hLineColor: function () { return "#d0d0d0"; },
+    fillColor: function (ri) { return ri === 0 ? "#f2f2f2" : null; },
+  };
+
+  function queryNode(q) {
+    var head = { text: [{ text: "Abfrage ", bold: true, color: "#555555" }, { text: q.text || "", color: "#777777" }, { text: q.error ? "" : "  (" + (q.rows ? q.rows.length : 0) + ")", color: "#777777" }], fontSize: 9, margin: [0, 2, 0, 2] };
+    if (q.error) return { stack: [head, { text: "Abfrage konnte nicht ausgeführt werden: " + q.error, color: "#b00020", fontSize: 9 }] };
+    if (!q.rows || !q.rows.length) return { stack: [head, { text: "Keine Ergebnisse.", italics: true, color: "#777777", fontSize: 9 }] };
+    var cols = q.columns;
+    var body = [cols.map(function (c) { return { text: c, bold: true, fontSize: 9, color: "#555555", margin: [2, 2, 2, 2] }; })];
+    q.rows.forEach(function (r) {
+      body.push(r.map(function (c) { return { text: md.inline(c || ""), fontSize: 9.5, margin: [2, 2, 2, 2] }; }));
+    });
+    var widths = cols.map(function (_, i) { return i === 0 ? "*" : "auto"; });
+    return { stack: [head, { table: { headerRows: 1, widths: widths, body: body }, layout: TABLE_LAYOUT }], margin: [0, 2, 0, 4] };
+  }
+
+  function embedNode(e, opts, depth) {
+    var title = { text: [{ text: "Eingebettet: ", color: "#777777" }, { text: e.title || "", bold: true }], fontSize: 9.5, margin: [0, 0, 0, 2] };
+    var inner;
+    if (e.error) inner = { text: "Embed konnte nicht geladen werden: " + e.error, color: "#b00020", fontSize: 9 };
+    else if (e.cycle) inner = { text: "Nicht erneut dargestellt (zirkulärer oder zu tief verschachtelter Embed).", italics: true, color: "#777777", fontSize: 9 };
+    else inner = blockList(e.blocks || [], opts, depth + 1) || { text: "(leer)", italics: true, color: "#777777", fontSize: 9 };
+    return {
+      table: { widths: ["*"], body: [[{ stack: [title, inner], margin: [8, 3, 3, 3] }]] },
+      layout: { hLineWidth: function () { return 0; }, vLineWidth: function (i) { return i === 0 ? 2.5 : 0; }, vLineColor: function () { return "#9bb7d4"; } },
+      margin: [0, 3, 0, 3],
+    };
   }
 
   function blockList(blocks, opts, depth) {

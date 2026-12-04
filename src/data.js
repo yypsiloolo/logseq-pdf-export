@@ -104,6 +104,51 @@
     }
   }
 
+  async function pullEntity(id) {
+    var r = await logseq.DB.datascriptQuery("[:find (pull ?id [*]) :in $ ?id]", id);
+    return r && r[0] ? (Array.isArray(r[0]) ? r[0][0] : r[0]) : null;
+  }
+
+  function fmtDate(ms) {
+    if (!ms) return "";
+    var d = new Date(ms);
+    function p2(n) { return String(n).padStart(2, "0"); }
+    return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()) + " " + p2(d.getHours()) + ":" + p2(d.getMinutes());
+  }
+
+  async function runQuery(text) {
+    var M = root.PdfExportModel;
+    var res = (await logseq.DB.q(text)) || [];
+    var rows = [];
+    for (var r of res.slice(0, 300)) {
+      var item = r && r.uuid ? r : null;
+      if (!item) continue;
+      var props = (await logseq.Editor.getBlockProperties(item.uuid)) || {};
+      var full = (await logseq.Editor.getBlock(item.uuid)) || item;
+      var tags = props[":block/tags"] || [];
+      rows.push([
+        item.title || item.content || item.name || "",
+        (Array.isArray(tags) ? tags : [tags]).map(M.formatValue).filter(Boolean).map(function (t) { return "#" + t; }).join(" "),
+        props[":logseq.property/status"] ? M.formatValue(props[":logseq.property/status"]) : "",
+        fmtDate(full.createdAt),
+        fmtDate(full.updatedAt),
+      ]);
+    }
+    return { text: text, columns: ["Name", "Tags", "Status", "Erstellt am", "Aktualisiert am"], rows: rows };
+  }
+
+  async function loadEmbed(linkId, state, ctx) {
+    var M = root.PdfExportModel;
+    var e = await pullEntity(linkId);
+    if (!e) return { title: "?", error: "Ziel nicht gefunden" };
+    var title = e.title || e.content || e.name || "";
+    var isPage = !!e.name;
+    if (state.stack.indexOf(e.uuid) !== -1 || state.stack.length >= 4) { note("embed-cycle", title); return { title: title, cycle: true }; }
+    var next = { stack: state.stack.concat(e.uuid) };
+    var tree = isPage ? (await logseq.Editor.getPageBlocksTree(e.uuid)) || [] : [await logseq.Editor.getBlock(e.uuid, { includeChildren: true })];
+    return { title: title, isPage: isPage, blocks: await M.buildBlocks(tree.filter(Boolean), ctx, next) };
+  }
+
   /** pageRef: Seitenname oder UUID. Gibt das Seitenmodell zurück. */
   async function loadPage(pageRef) {
     log = [];
@@ -115,8 +160,10 @@
       getProps: function (u) { return logseq.Editor.getBlockProperties(u); },
       propName: propName,
       resolveText: resolveText,
+      runQuery: runQuery,
+      loadEmbed: function (id, st) { return loadEmbed(id, st, ctx); },
     };
-    var blocks = await M.buildBlocks(tree, ctx);
+    var blocks = await M.buildBlocks(tree, ctx, { stack: [page.uuid] });
 
     var pageProps = {};
     try { pageProps = (await logseq.Editor.getPageProperties(page.uuid)) || {}; } catch (e) { note("pageprops-error", String(e)); }

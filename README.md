@@ -21,4 +21,4 @@ Plugin für die Logseq-DB-Version: Seiten als schlichtes PDF exportieren (mit Se
 - `docs/spike-findings.md` technische Erkenntnisse
 
 ## Noch offen
-Query-Ergebnisse, Embeds (derzeit Platzhalter), Monospace-Schrift für Code, Whiteboards.
+Monospace-Schrift für Code, Whiteboards, eigene Spalten/Sortierung von Query-Tabellen, nummerierte Listen, Linked References (optional).

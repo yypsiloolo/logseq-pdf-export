@@ -11,11 +11,27 @@ const byParent = {};
 flat.forEach((b) => { (byParent[b.parent.id] = byParent[b.parent.id] || []).push(b); });
 const attach = (b) => ({ ...b, children: (byParent[b.id] || []).sort((x, y) => (x.order < y.order ? -1 : 1)).map(attach) });
 const tree = (byParent[fx.page.id] || []).sort((x, y) => (x.order < y.order ? -1 : 1)).map(attach);
-const props = fx.blockProperties.value;
+const props = { ...fx.blockProperties.value };
+// synthetische Knoten für Query, Embeds, Zitat, Priorität
+tree.push({ uuid: "q1", content: "", children: [] });
+props.q1 = { ":block/tags": ["Query"], ":logseq.property/query": '(task "Doing")' };
+tree.push({ uuid: "e1", content: "", link: { id: 195 }, children: [] }); // Seite in sich selbst -> zirkulär
+tree.push({ uuid: "e2", content: "", link: { id: 999 }, children: [] }); // anderer Block
+tree.push({ uuid: "z1", content: "Ein Zitat\nüber zwei Zeilen", ":logseq.property.node/display-type": "quote", children: [] });
+props.z1 = { ":block/tags": ["Quote"] };
+tree.push({ uuid: "p1", content: "Dringend **fett** und *kursiv*, ~~weg~~, `code`, [[Seite]]", children: [] });
+props.p1 = { ":logseq.property/priority": "Urgent" };
+tree.push({ uuid: "c1", content: "const a = 1;\nconsole.log(a);", ":logseq.property.node/display-type": "code", children: [] });
 const ctx = {
   getProps: async (u) => props[u] || {},
   propName: async () => "test eigenschaft",
   resolveText: async (t) => t,
+  runQuery: async (text) => ({ text, columns: ["Name", "Tags", "Status", "Erstellt am", "Aktualisiert am"],
+    rows: [["testinarbeit", "#Task", "Doing", "2026-12-04 20:56", "2026-12-04 20:56"], ["testinarbeit2", "#Task", "Doing", "2026-12-04 21:02", "2026-12-04 21:02"]] }),
+  loadEmbed: async (id, state) => {
+    if (id === 195) return { title: "Test Page 1", cycle: true };
+    return { title: "Anderer Block", blocks: await model.buildBlocks([{ uuid: "x", content: "Eingebetteter Inhalt", children: [{ uuid: "y", content: "Kind davon", children: [] }] }], ctx, state) };
+  },
 };
 
 (async () => {

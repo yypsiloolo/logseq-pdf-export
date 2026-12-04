@@ -50,8 +50,12 @@
     return n >= 1 && n <= 6 ? n : 0;
   }
 
-  /** ctx: { getProps(uuid)->obj, propName(ident)->string, resolveText(text)->string } */
-  async function buildBlocks(nodes, ctx) {
+  var DISPLAY_TAGS = { Quote: 1, Code: 1, Math: 1 };
+
+  /** ctx: { getProps, propName, resolveText, loadEmbed(linkId, state), runQuery(text) }
+   *  state: { stack: [uuid...] } schützt vor zirkulären Embeds */
+  async function buildBlocks(nodes, ctx, state) {
+    state = state || { stack: [] };
     var out = [];
     for (var n of nodes || []) {
       if (n[":logseq.property/created-from-property"]) continue; // Property-Wert-Block, wird als Zeile gezeigt
@@ -64,8 +68,25 @@
         heading: toHeading(props[":logseq.property/heading"] || n[":logseq.property/heading"]),
         tags: (Array.isArray(tags) ? tags : [tags]).map(formatValue).filter(Boolean),
         props: await propertyRows(props, ctx),
-        children: await buildBlocks(n.children, ctx),
+        children: await buildBlocks(n.children, ctx, state),
       };
+      var display = n[":logseq.property.node/display-type"] || props[":logseq.property.node/display-type"];
+      if (display) {
+        display = formatValue(display);
+        if (display === "quote") b.text = b.text.split("\n").map(function (l) { return "> " + l; }).join("\n");
+        else if (display === "code") b.text = "```\n" + b.text + "\n```";
+        else if (display === "math") b.text = "$$\n" + b.text + "\n$$";
+        b.tags = b.tags.filter(function (t) { return !DISPLAY_TAGS[t]; });
+      }
+      var queryRaw = props[":logseq.property/query"];
+      if (queryRaw && ctx.runQuery) {
+        b.tags = b.tags.filter(function (t) { return t !== "Query"; });
+        try { b.query = await ctx.runQuery(formatValue(queryRaw)); } catch (e) { b.query = { text: formatValue(queryRaw), error: String(e) }; }
+      }
+      var link = n.link || n[":block/link"];
+      if (link && link.id !== undefined && ctx.loadEmbed) {
+        try { b.embed = await ctx.loadEmbed(link.id, state); } catch (e) { b.embed = { title: "?", error: String(e) }; }
+      }
       var assetType = n[":logseq.property.asset/type"] || props[":logseq.property.asset/type"];
       if (assetType) {
         b.asset = {
@@ -78,5 +99,5 @@
     return out;
   }
 
-  return { buildBlocks: buildBlocks, propertyRows: propertyRows, formatValue: formatValue, humanize: humanize };
+  return { buildBlocks: buildBlocks, DISPLAY_TAGS: DISPLAY_TAGS, propertyRows: propertyRows, formatValue: formatValue, humanize: humanize };
 });
