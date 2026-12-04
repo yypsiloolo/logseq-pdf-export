@@ -1,17 +1,43 @@
 /* Einstieg: Befehle, Einstellungen, Speichern. */
 (function () {
   var SCHEMA = [
+    { key: "hSave", type: "heading", title: "Speichern", description: "" },
     { key: "saveMode", type: "enum", enumChoices: ["ask", "auto"], enumPicker: "radio", default: "ask",
       title: "Speichern", description: "ask = „Speichern unter“-Dialog, auto = ohne Rückfrage in den Ordner unten." },
     { key: "folder", type: "string", default: "", title: "Zielordner (für automatisches Speichern)",
-      description: "Absoluter Pfad, z. B. C:\\Users\\name\\Documents\\Logseq-PDFs" },
+      description: "Absoluter Pfad, z. B. C:\Users\name\Documents\Logseq-PDFs" },
     { key: "filenameTemplate", type: "string", default: "{title}_{datetime}", title: "Dateiname",
       description: "Platzhalter: {title}, {date}, {datetime}. Die Endung .pdf wird ergänzt." },
+    { key: "openAfterSave", type: "boolean", default: false, title: "Nach dem Speichern öffnen",
+      description: "Öffnet das PDF im Standardprogramm. Nur beim automatischen Speichern." },
+
+    { key: "hLayout", type: "heading", title: "Seitenlayout", description: "" },
+    { key: "pageSize", type: "enum", enumChoices: ["A4", "Letter"], enumPicker: "radio", default: "A4", title: "Seitenformat" },
+    { key: "orientation", type: "enum", enumChoices: ["portrait", "landscape"], enumPicker: "radio", default: "portrait",
+      title: "Ausrichtung", description: "portrait = Hochformat, landscape = Querformat." },
+    { key: "marginMm", type: "number", default: 18, title: "Seitenrand (mm)", description: "Zwischen 5 und 40." },
+    { key: "fontSize", type: "number", default: 11, title: "Schriftgröße Text (pt)", description: "Zwischen 8 und 16." },
+    { key: "pageNumbers", type: "boolean", default: true, title: "Seitenzahlen anzeigen" },
+    { key: "pageNumberText", type: "string", default: "Seite {page} / {pages}", title: "Text der Seitenzahl",
+      description: "Platzhalter: {page}, {pages}." },
+
+    { key: "hContent", type: "heading", title: "Inhalt", description: "" },
+    { key: "showTitle", type: "boolean", default: true, title: "Seitentitel anzeigen" },
+    { key: "showProps", type: "boolean", default: true, title: "Properties anzeigen" },
+    { key: "showTags", type: "boolean", default: true, title: "Tags anzeigen" },
+    { key: "queries", type: "boolean", default: true, title: "Query-Ergebnisse darstellen" },
+    { key: "embeds", type: "boolean", default: true, title: "Embeds darstellen" },
+    { key: "embedDepth", type: "number", default: 3, title: "Maximale Embed-Tiefe", description: "Zwischen 1 und 6." },
     { key: "linkedRefs", type: "boolean", default: false, title: "Verlinkte Referenzen anhängen",
       description: "Hängt am Ende der Seite die Blöcke an, die auf diese Seite verweisen." },
-    { key: "pageSize", type: "enum", enumChoices: ["A4", "Letter"], enumPicker: "radio", default: "A4", title: "Seitenformat" },
   ];
 
+
+  function num(v, def, min, max) {
+    var n = Number(v);
+    if (!isFinite(n) || v === "" || v === null || v === undefined) return def;
+    return Math.min(max, Math.max(min, n));
+  }
   function pad(n) { return String(n).padStart(2, "0"); }
   function filenameFor(title, tpl) {
     var d = new Date();
@@ -27,6 +53,9 @@
       var dir = settings.folder.trim().replace(/\\/g, "/").replace(/\/+$/, "");
       var path = dir + "/" + filename;
       await window.parent.apis.writeFileBytes(path, bytes);
+      if (settings.openAfterSave) {
+        try { await window.parent.apis.openPath(path); } catch (e) { logseq.UI.showMsg("PDF gespeichert, konnte aber nicht geöffnet werden.", "warning"); }
+      }
       return path;
     }
     if (settings.saveMode === "auto") logseq.UI.showMsg("Kein Zielordner gesetzt, frage stattdessen nach dem Speicherort.", "warning");
@@ -47,9 +76,14 @@
         pageRef = cur.uuid;
       }
       logseq.UI.showMsg("PDF wird erstellt …", "info", { timeout: 2500 });
-      var model = await window.PdfExportData.loadPage(pageRef, { linkedRefs: !!settings.linkedRefs });
+      var model = await window.PdfExportData.loadPage(pageRef, { linkedRefs: !!settings.linkedRefs, queries: settings.queries !== false, embeds: settings.embeds !== false, embedDepth: num(settings.embedDepth, 3, 1, 6) });
       report.title = model.title; report.log = model.log;
-      var doc = window.PdfExportRender.buildDoc(model, { pageSize: settings.pageSize || "A4" });
+      var doc = window.PdfExportRender.buildDoc(model, {
+        pageSize: settings.pageSize || "A4", orientation: settings.orientation || "portrait",
+        marginMm: num(settings.marginMm, 18, 5, 40), fontSize: num(settings.fontSize, 11, 8, 16),
+        pageNumbers: settings.pageNumbers !== false, pageNumberText: settings.pageNumberText || "Seite {page} / {pages}",
+        showTitle: settings.showTitle !== false, showProps: settings.showProps !== false, showTags: settings.showTags !== false,
+      });
       var bytes = await window.pdfMake.createPdf(doc).getBuffer();
       var where;
       try {

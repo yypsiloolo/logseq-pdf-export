@@ -40,7 +40,7 @@
     }
     if (b.query) stack.push(queryNode(b.query));
     if (b.embed) stack.push(embedNode(b.embed, opts, depth));
-    if (b.props.length) {
+    if (b.props.length && opts.showProps !== false) {
       stack.push({
         margin: [0, 1, 0, 1],
         stack: b.props.map(function (r) {
@@ -48,7 +48,7 @@
         }),
       });
     }
-    if (tags.length) {
+    if (tags.length && opts.showTags !== false) {
       stack.push({ text: tags.map(function (t) { return { text: "#" + t + "  ", color: "#1a5fb4" }; }), fontSize: 9, margin: [0, 1, 0, 1] });
     }
     var kids = blockList(b.children, opts, depth + 1);
@@ -108,33 +108,41 @@
   function buildDoc(model, opts) {
     opts = opts || {};
     var pageSize = opts.pageSize || "A4";
-    var content = [{ text: model.title || "", fontSize: 24, bold: true, margin: [0, 0, 0, 6] }];
-    var pageTags = (model.tags || []).filter(function (t) { return t !== "Page"; });
+    var content = opts.showTitle === false ? [] : [{ text: model.title || "", fontSize: 24, bold: true, margin: [0, 0, 0, 6] }];
+    var pageTags = opts.showTags === false ? [] : (model.tags || []).filter(function (t) { return t !== "Page"; });
     if (pageTags.length) content.push({ text: pageTags.map(function (t) { return { text: "#" + t + "  ", color: "#1a5fb4" }; }), fontSize: 10, margin: [0, 0, 0, 4] });
-    if (model.props && model.props.length) {
+    if (opts.showProps !== false && model.props && model.props.length) {
       content.push({
         margin: [0, 0, 0, 8],
         stack: model.props.map(function (r) { return { text: [{ text: r[0] + ": ", bold: true, color: "#555555" }, { text: md.inline(r[1]) }], fontSize: 10 }; }),
       });
     }
-    var list = blockList(model.blocks || [], { contentWidth: pageSize === "Letter" ? 490 : 495 }, 0);
+    var landscape = opts.orientation === "landscape";
+    var pageW = (pageSize === "Letter" ? 612 : 595.28), pageH = (pageSize === "Letter" ? 792 : 841.89);
+    if (landscape) { var t = pageW; pageW = pageH; pageH = t; }
+    var mm = typeof opts.marginMm === "number" ? opts.marginMm : 18;
+    var m = Math.round(mm * 2.835);
+    var ropts = { contentWidth: pageW - 2 * m, showProps: opts.showProps, showTags: opts.showTags };
+    var list = blockList(model.blocks || [], ropts, 0);
     if (list) content.push(list);
     if (model.refs && model.refs.length) {
       content.push({ text: "Verlinkte Referenzen", fontSize: 14, bold: true, margin: [0, 18, 0, 4], pageBreak: undefined });
       model.refs.forEach(function (g) {
         content.push({ text: g.title, bold: true, color: "#1a5fb4", margin: [0, 6, 0, 2] });
-        var l = blockList(g.blocks, { contentWidth: pageSize === "Letter" ? 490 : 495 }, 0);
+        var l = blockList(g.blocks, ropts, 0);
         if (l) content.push(l);
       });
     }
     return {
       pageSize: pageSize,
-      pageMargins: [50, 50, 50, 55],
+      pageOrientation: landscape ? "landscape" : "portrait",
+      pageMargins: [m, m, m, m + 8],
       info: { title: model.title || "Logseq Export", creator: "Logseq PDF Export" },
       content: content,
-      defaultStyle: { fontSize: 11, lineHeight: 1.15 },
-      footer: function (cur, total) {
-        return { text: "Seite " + cur + " / " + total, alignment: "center", fontSize: 9, color: "#888888", margin: [0, 20, 0, 0] };
+      defaultStyle: { fontSize: opts.fontSize || 11, lineHeight: 1.15 },
+      footer: opts.pageNumbers === false ? undefined : function (cur, total) {
+        var txt = String(opts.pageNumberText || "Seite {page} / {pages}").replace(/\{page\}/g, cur).replace(/\{pages\}/g, total);
+        return { text: txt, alignment: "center", fontSize: 9, color: "#888888", margin: [0, 14, 0, 0] };
       },
     };
   }

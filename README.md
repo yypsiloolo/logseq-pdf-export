@@ -9,7 +9,10 @@ Plugin für die Logseq-DB-Version: Seiten als schlichtes PDF exportieren (mit Se
 ## Benutzen
 - Command Palette (Strg+Shift+P): **PDF Export: Aktuelle Seite als PDF**
 - oder Seiten-Kontextmenü: **Als PDF exportieren**
-- Einstellungen des Plugins: Speichern unter / automatisch in Ordner, Dateiname-Vorlage, Seitenformat.
+- Einstellungen des Plugins (nach einem Update Plugin neu laden):
+  - Speichern: Speichern unter oder automatisch in Ordner, Dateiname-Vorlage, nach dem Speichern öffnen
+  - Seitenlayout: Format, Hoch-/Querformat, Rand, Schriftgröße, Seitenzahlen und deren Text
+  - Inhalt: Titel, Properties, Tags, Queries, Embeds (mit Tiefe), Verlinkte Referenzen
 
 ## Aufbau
 - `src/markdown.js` Inline-/Block-Markdown -> pdfmake

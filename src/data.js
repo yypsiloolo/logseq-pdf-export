@@ -97,6 +97,7 @@
     return null;
   }
 
+  var cfg = { embedDepth: 3 };
   var assetCache = {};
   async function walkAssets(blocks, graphPath) {
     for (var b of blocks) {
@@ -149,7 +150,7 @@
     var title = e.title || e.content || e.name || "";
     var isPage = !!e.name;
     var seen = state.stack.filter(function (x) { return x === e.uuid; }).length;
-    if (seen >= 2 || state.stack.length >= 4) { note("embed-cycle", title); return { title: title, cycle: true }; }
+    if (seen >= 2 || state.stack.length > cfg.embedDepth) { note("embed-cycle", title); return { title: title, cycle: true }; }
     var next = { stack: state.stack.concat(e.uuid) };
     var tree = isPage ? (await logseq.Editor.getPageBlocksTree(e.uuid)) || [] : [await logseq.Editor.getBlock(e.uuid, { includeChildren: true })];
     return { title: title, isPage: isPage, blocks: await M.buildBlocks(tree.filter(Boolean), ctx, next) };
@@ -170,6 +171,7 @@
   /** pageRef: Seitenname oder UUID. opts.linkedRefs: Verlinkte Referenzen anhängen. */
   async function loadPage(pageRef, opts) {
     opts = opts || {};
+    cfg.embedDepth = opts.embedDepth || 3;
     log = [];
     assetCache = {};
     var M = root.PdfExportModel;
@@ -183,6 +185,8 @@
       runQuery: runQuery,
       loadEmbed: function (id, st) { return loadEmbed(id, st, ctx); },
     };
+    if (opts.queries === false) delete ctx.runQuery;
+    if (opts.embeds === false) delete ctx.loadEmbed;
     var blocks = await M.buildBlocks(tree, ctx, { stack: [page.uuid] });
 
     var pageProps = {};

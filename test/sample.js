@@ -43,7 +43,7 @@ const ctx = {
 (async () => {
   const blocks = await model.buildBlocks(tree, ctx);
   const refs = [{ title: "Andere Seite", blocks: await model.buildBlocks([{ uuid: "r1", content: "Verweis auf [[Test Page 1]] hier", children: [] }], ctx) }];
-  const doc = render.buildDoc({ title: fx.page.title, tags: [], props: [], blocks, refs }, { pageSize: "A4" });
+  const doc = render.buildDoc({ title: fx.page.title, tags: [], props: [], blocks, refs }, { pageSize: "A4", orientation: process.env.LAND ? "landscape" : "portrait", marginMm: 15, fontSize: 11, pageNumbers: true, pageNumberText: "Seite {page} / {pages}" });
   const dir = path.join(__dirname, "../node_modules/pdfmake/build/fonts/Roboto");
   pdfmake.addFonts({ Roboto: {
     normal: path.join(dir, "Roboto-Regular.ttf"), bold: path.join(dir, "Roboto-Medium.ttf"),
