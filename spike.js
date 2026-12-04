@@ -154,10 +154,84 @@ async function makePdf() {
   logseq.UI.showMsg("PDF-Test: bytes=" + (r.bytes.ok ? r.bytes.value : "FEHLER") + ", writeFileBytes=" + (r.writeFileBytes.ok ? "ok" : "fehler") + ", picker=" + (r.savePicker.ok ? "ok" : "fehler"), "success", { timeout: 10000 });
 }
 
+function collectIds(v, out) {
+  if (Array.isArray(v)) v.forEach((x) => collectIds(x, out));
+  else if (v && typeof v === "object") {
+    const ks = Object.keys(v);
+    if (ks.length === 1 && ks[0] === "id" && typeof v.id === "number") out.add(v.id);
+    else ks.forEach((k) => collectIds(v[k], out));
+  }
+}
+
+async function probeData() {
+  const r = { time: new Date().toISOString() };
+  const page = await logseq.Editor.getCurrentPage();
+  r.page = page;
+  const ids = new Set();
+
+  // Alle Blöcke der Seite mit allen Attributen
+  r.blocks = await attempt(async () => {
+    const res = await logseq.DB.datascriptQuery(
+      "[:find (pull ?b [*]) :in $ ?pid :where [?b :block/page ?pid]]", page.id);
+    const flat = (res || []).map((x) => (Array.isArray(x) ? x[0] : x));
+    collectIds(flat, ids);
+    return flat;
+  });
+  // Die Seite selbst
+  r.pageEntity = await attempt(async () => {
+    const res = await logseq.DB.datascriptQuery("[:find (pull ?p [*]) :in $ ?pid :where [?p :db/id ?pid]]", page.id);
+    const flat = (res || []).map((x) => (Array.isArray(x) ? x[0] : x));
+    collectIds(flat, ids);
+    return flat;
+  });
+  // Referenzierte Entities auflösen (Properties, Tags, Status, Seiten, Assets ...)
+  r.resolved = await attempt(async () => {
+    const out = {};
+    for (const id of ids) {
+      const res = await logseq.DB.datascriptQuery(
+        "[:find (pull ?e [:db/id :db/ident :block/title :block/name :block/uuid :logseq.property/type :logseq.property.asset/type :logseq.property.asset/checksum]) :in $ ?id :where [?e :db/id ?id]]", id);
+      out[id] = (res || []).map((x) => (Array.isArray(x) ? x[0] : x))[0];
+    }
+    return out;
+  });
+  r.blockProperties = await attempt(async () => {
+    const tree = (await logseq.Editor.getCurrentPageBlocksTree()) || [];
+    const flat = [];
+    const walk = (a) => a.forEach((b) => { flat.push(b); walk(b.children || []); });
+    walk(tree);
+    const o = {};
+    for (const b of flat.slice(0, 40)) {
+      o[b.uuid] = await logseq.Editor.getBlockProperties(b.uuid);
+    }
+    return o;
+  });
+
+  // Was Logseq im DOM sichtbar macht (Queries, Embeds, Bilder, Referenzen)
+  r.dom = await attempt(() => {
+    const doc = window.parent.document;
+    const main = doc.querySelector("#main-content-container") || doc.body;
+    const txt = (el) => (el.innerText || "").slice(0, 300);
+    return {
+      images: Array.from(main.querySelectorAll("img")).slice(0, 10).map((i) => i.getAttribute("src")),
+      customQueries: Array.from(main.querySelectorAll(".custom-query")).slice(0, 5).map(txt),
+      embeds: Array.from(main.querySelectorAll(".embed-block, .embed-page, .block-ref-wrap")).slice(0, 5).map(txt),
+      pageRefs: Array.from(main.querySelectorAll(".page-ref")).slice(0, 10).map(txt),
+      blockRefs: Array.from(main.querySelectorAll(".block-ref")).slice(0, 10).map(txt),
+      tables: main.querySelectorAll("table").length,
+      propertyBlocks: Array.from(main.querySelectorAll(".block-properties, .ls-properties-area, .properties")).slice(0, 5).map(txt),
+      pageTitle: txt(main.querySelector("h1, .page-title") || main),
+    };
+  });
+
+  await attempt(() => logseq.FileStorage.setItem("probe3.json", JSON.stringify(r, null, 2)));
+  logseq.UI.showMsg("Daten-Probe fertig (probe3.json)", "success", { timeout: 6000 });
+}
+
 function main() {
   logseq.App.registerCommandPalette({ key: "pdf-spike-probe", label: "PDF Spike: Probe" }, probe);
   logseq.App.registerCommandPalette({ key: "pdf-spike-print", label: "PDF Spike: Print DOM" }, printDom);
   logseq.App.registerCommandPalette({ key: "pdf-spike-make", label: "PDF Spike: Make PDF" }, makePdf);
+  logseq.App.registerCommandPalette({ key: "pdf-spike-data", label: "PDF Spike: Probe Data" }, probeData);
   console.log("[pdf-spike] geladen");
 }
 
