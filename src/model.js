@@ -83,7 +83,12 @@
       var queryRaw = props[":logseq.property/query"];
       if (queryRaw && ctx.runQuery) {
         b.tags = b.tags.filter(function (t) { return t !== "Query"; });
-        try { b.query = await ctx.runQuery(formatValue(queryRaw)); } catch (e) { b.query = { text: formatValue(queryRaw), error: String(e) }; }
+        var pick = function (re) {
+          var k = Object.keys(n).concat(Object.keys(props)).filter(function (x) { return re.test(x); })[0];
+          return k === undefined ? undefined : (n[k] !== undefined ? n[k] : props[k]);
+        };
+        var view = { sorting: pick(/table\/sorting/), hidden: pick(/table\/hidden-columns/), order: pick(/table\/ordered-columns/) };
+        try { b.query = await ctx.runQuery(formatValue(queryRaw), view); } catch (e) { b.query = { text: formatValue(queryRaw), error: String(e) }; }
       }
       var link = n.link || n[":block/link"];
       if (link && link.id !== undefined && ctx.loadEmbed) {

@@ -122,25 +122,67 @@
     return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()) + " " + p2(d.getHours()) + ":" + p2(d.getMinutes());
   }
 
-  async function runQuery(text) {
+  var QCOLS = [
+    { id: "title", label: "Name" }, { id: "tags", label: "Tags" }, { id: "status", label: "Status" },
+    { id: "created-at", label: "Erstellt am" }, { id: "updated-at", label: "Aktualisiert am" },
+  ];
+  function colId(x) {
+    var v = x && typeof x === "object" ? (x.id !== undefined ? x.id : x.value) : x;
+    return String(v === undefined ? "" : v).replace(/^:/, "").replace(/^logseq\.property\//, "").replace(/^block\//, "");
+  }
+  function idList(v) { return (Array.isArray(v) ? v : v ? [v] : []).map(colId).filter(Boolean); }
+
+  async function runQuery(text, view) {
+    view = view || {};
     var M = root.PdfExportModel;
     var res = (await logseq.DB.q(text)) || [];
-    var rows = [];
+    var items = [];
     for (var r of res.slice(0, 300)) {
-      var item = r && r.uuid ? r : null;
-      if (!item) continue;
-      var props = (await logseq.Editor.getBlockProperties(item.uuid)) || {};
-      var full = (await logseq.Editor.getBlock(item.uuid)) || item;
-      var tags = props[":block/tags"] || [];
-      rows.push([
-        item.title || item.content || item.name || "",
-        (Array.isArray(tags) ? tags : [tags]).map(M.formatValue).filter(Boolean).map(function (t) { return "#" + t; }).join(" "),
-        props[":logseq.property/status"] ? M.formatValue(props[":logseq.property/status"]) : "",
-        fmtDate(full.createdAt),
-        fmtDate(full.updatedAt),
-      ]);
+      if (!r || !r.uuid) continue;
+      var props = (await logseq.Editor.getBlockProperties(r.uuid)) || {};
+      var full = (await logseq.Editor.getBlock(r.uuid)) || r;
+      var tags = (props[":block/tags"] || []);
+      tags = (Array.isArray(tags) ? tags : [tags]).map(M.formatValue).filter(Boolean).map(function (t) { return "#" + t; }).join(" ");
+      var status = props[":logseq.property/status"] ? M.formatValue(props[":logseq.property/status"]) : "";
+      var name = r.title || r.content || r.name || "";
+      items.push({
+        cells: { title: name, tags: tags, status: status, "created-at": fmtDate(full.createdAt), "updated-at": fmtDate(full.updatedAt) },
+        raw: { title: name.toLowerCase(), tags: tags.toLowerCase(), status: status.toLowerCase(), "created-at": full.createdAt || 0, "updated-at": full.updatedAt || 0 },
+      });
     }
-    return { text: text, columns: ["Name", "Tags", "Status", "Erstellt am", "Aktualisiert am"], rows: rows };
+    // Sortierung der Ansicht (:logseq.property.table/sorting)
+    var sorting = (Array.isArray(view.sorting) ? view.sorting : []).map(function (x) {
+      var asc = x && (x["asc?"] !== undefined ? x["asc?"] : x.asc !== undefined ? x.asc : x.ascQ !== undefined ? x.ascQ : true);
+      return { id: colId(x), asc: asc !== false };
+    }).filter(function (x) { return x.id; });
+    if (sorting.length) {
+      items.sort(function (a, b) {
+        for (var s of sorting) {
+          var va = a.raw[s.id], vb = b.raw[s.id];
+          if (va === undefined || vb === undefined || va === vb) continue;
+          return (va < vb ? -1 : 1) * (s.asc ? 1 : -1);
+        }
+        return 0;
+      });
+      note("query-sorted", JSON.stringify(sorting));
+    }
+    // Spalten: Reihenfolge und ausgeblendete (Name der Properties noch zu bestätigen)
+    var cols = QCOLS.slice();
+    var order = idList(view.order);
+    if (order.length) {
+      cols.sort(function (a, b) {
+        var ia = order.indexOf(a.id), ib = order.indexOf(b.id);
+        return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib);
+      });
+    }
+    var hidden = idList(view.hidden);
+    cols = cols.filter(function (c) { return hidden.indexOf(c.id) === -1; });
+    if (!cols.length) cols = QCOLS.slice(0, 1);
+    return {
+      text: text,
+      columns: cols.map(function (c) { return c.label; }),
+      rows: items.map(function (it) { return cols.map(function (c) { return it.cells[c.id]; }); }),
+    };
   }
 
   async function loadEmbed(linkId, state, ctx) {
