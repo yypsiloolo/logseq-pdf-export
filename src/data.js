@@ -97,10 +97,15 @@
     return null;
   }
 
+  var assetCache = {};
   async function walkAssets(blocks, graphPath) {
     for (var b of blocks) {
-      if (b.asset) b.asset.dataUrl = await loadAsset(b.asset, graphPath);
+      if (b.asset) {
+        if (!(b.asset.uuid in assetCache)) assetCache[b.asset.uuid] = await loadAsset(b.asset, graphPath);
+        b.asset.dataUrl = assetCache[b.asset.uuid];
+      }
       await walkAssets(b.children, graphPath);
+      if (b.embed && b.embed.blocks) await walkAssets(b.embed.blocks, graphPath);
     }
   }
 
@@ -153,6 +158,7 @@
   /** pageRef: Seitenname oder UUID. Gibt das Seitenmodell zurück. */
   async function loadPage(pageRef) {
     log = [];
+    assetCache = {};
     var M = root.PdfExportModel;
     var page = await logseq.Editor.getPage(pageRef);
     if (!page) throw new Error("Seite nicht gefunden: " + pageRef);
