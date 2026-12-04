@@ -10,7 +10,7 @@
   }
   async function pull(id) {
     try {
-      var r = await logseq.DB.datascriptQuery("[:find (pull ?e [*]) :in $ ?id :where [?e :db/id ?id]]", id);
+      var r = await logseq.DB.datascriptQuery("[:find (pull ?id [*]) :in $ ?id]", id);
       return r && r[0] ? (Array.isArray(r[0]) ? r[0][0] : r[0]) : null;
     } catch (e) { return { error: String(e) }; }
   }
@@ -36,8 +36,28 @@
       var main = doc.querySelector("#main-content-container") || doc.body;
       var nodes = Array.from(main.querySelectorAll("[class*='query'], [class*='embed'], [data-embed]")).slice(0, 8);
       out.dom = nodes.map(function (el) {
-        return { cls: el.className, text: (el.innerText || "").slice(0, 600), html: el.outerHTML.slice(0, 3500) };
+        return { cls: el.className, text: (el.innerText || "").slice(0, 600) };
       });
+      // Struktur der Query-Ergebnisse
+      var res = main.querySelector(".custom-query-results");
+      if (res) {
+        var strip = function (h) { return h.replace(/<svg[\s\S]*?<\/svg>/g, "<svg/>").replace(/ style="[^"]*"/g, "").replace(/\s+/g, " "); };
+        var roles = {}, tags = {};
+        res.querySelectorAll("*").forEach(function (e) {
+          var r = e.getAttribute("role"); if (r) roles[r] = (roles[r] || 0) + 1;
+          tags[e.tagName] = (tags[e.tagName] || 0) + 1;
+        });
+        out.queryStructure = { roles: roles, tags: tags };
+        var headRow = res.querySelector("[role='row'], tr, .ui__table-header, .table-header, thead");
+        out.queryStructure.firstRowHtml = headRow ? strip(headRow.outerHTML).slice(0, 2500) : null;
+        var rows = res.querySelectorAll("[role='row'], tr");
+        out.queryStructure.rowCount = rows.length;
+        out.queryStructure.secondRowHtml = rows[1] ? strip(rows[1].outerHTML).slice(0, 2500) : null;
+        out.queryStructure.queryBlockHtml = (function () {
+          var blk = res.closest(".ls-block");
+          return blk ? { blockid: blk.getAttribute("blockid"), id: blk.id } : null;
+        })();
+      }
     } catch (e) { out.error = String((e && e.stack) || e); }
     await logseq.FileStorage.setItem("page-dump.json", JSON.stringify(out, null, 2));
     logseq.UI.showMsg("Dump geschrieben (page-dump.json)", "success", { timeout: 5000 });
