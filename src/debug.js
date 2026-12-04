@@ -46,6 +46,22 @@
         } catch (e) { t.qError = String(e); }
         out.queryTests.push(t);
       }
+      try {
+        var lr = await logseq.Editor.getPageLinkedReferences(page.uuid);
+        out.linkedRefs = { isArray: Array.isArray(lr), type: typeof lr, keys: lr && typeof lr === "object" ? Object.keys(lr).slice(0, 10) : null,
+          sample: JSON.parse(JSON.stringify(lr === undefined ? null : lr)) };
+        if (JSON.stringify(out.linkedRefs.sample).length > 4000) out.linkedRefs.sample = JSON.stringify(out.linkedRefs.sample).slice(0, 4000);
+      } catch (e) { out.linkedRefs = { error: String(e) }; }
+      try {
+        var tree = (await logseq.Editor.getPageBlocksTree(page.uuid)) || [];
+        var flat = [];
+        (function walk(a) { a.forEach(function (x) { flat.push(x); walk(x.children || []); }); })(tree);
+        var qn = flat.filter(function (x) { return x[":logseq.property/query"]; })[0];
+        if (qn) {
+          var qp = await logseq.Editor.getBlockProperties(qn.uuid);
+          out.queryNode = { nodeKeys: Object.keys(qn), propKeys: Object.keys(qp || {}), sorting: qn[":logseq.property.table/sorting"], propsSorting: qp && qp[":logseq.property.table/sorting"] };
+        }
+      } catch (e) { out.queryNode = { error: String(e) }; }
       var doc = window.parent.document;
       var main = doc.querySelector("#main-content-container") || doc.body;
       var nodes = Array.from(main.querySelectorAll("[class*='query'], [class*='embed'], [data-embed]")).slice(0, 8);

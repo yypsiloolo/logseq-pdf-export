@@ -201,8 +201,13 @@
   async function loadRefs(page, ctx, state) {
     var M = root.PdfExportModel;
     var groups = (await logseq.Editor.getPageLinkedReferences(page.uuid)) || [];
+    if (!Array.isArray(groups)) {
+      note("refs-shape", Object.keys(groups).slice(0, 8).join(","));
+      groups = Array.isArray(groups.result) ? groups.result : Array.isArray(groups.data) ? groups.data : Object.keys(groups).map(function (k) { return groups[k]; });
+    }
     var out = [];
     for (var g of groups) {
+      if (!Array.isArray(g)) { note("refs-group-shape", Object.keys(g || {}).slice(0, 8).join(",")); continue; }
       var pg = g[0] || {};
       var blocks = (g[1] || []).map(function (b) { return { uuid: b.uuid, content: b.content || b.title || "", children: [] }; });
       out.push({ title: pg.title || pg.originalName || pg.name || "?", blocks: await M.buildBlocks(blocks, ctx, state) });
