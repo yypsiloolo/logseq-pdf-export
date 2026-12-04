@@ -22,9 +22,9 @@
       var res = await logseq.DB.datascriptQuery("[:find (pull ?b [*]) :in $ ?pid :where [?b :block/page ?pid]]", page.id);
       var blocks = (res || []).map(function (x) { return Array.isArray(x) ? x[0] : x; });
       // nur Blöcke, die nach Query/Embed/Referenz aussehen oder Property-Referenzen haben
+      var COMMON = { content: 1, title: 1, "full-title": 1, "created-at": 1, "updated-at": 1, id: 1, uuid: 1, order: 1, page: 1, parent: 1 };
       var interesting = blocks.filter(function (b) {
-        var s = JSON.stringify(b);
-        return /query|embed|\{\{|\(\(|view/i.test(s);
+        return Object.keys(b).some(function (k) { return !COMMON[k]; });
       });
       out.interestingBlocks = interesting;
       var want = {};
@@ -32,6 +32,20 @@
       out.entities = {};
       var n = 0;
       for (var id of Object.keys(want)) { if (n++ > 60) break; out.entities[id] = await pull(Number(id)); }
+      // Query-Blöcke testweise ausführen
+      out.queryTests = [];
+      for (var qb of interesting) {
+        var qref = qb[":logseq.property/query"];
+        if (!qref) continue;
+        var qe = out.entities[qref.id];
+        var qtext = qe && (qe.content || qe.title);
+        var t = { block: qb.uuid, text: qtext };
+        try {
+          var qr = await logseq.DB.q(qtext);
+          t.q = { count: qr && qr.length, sample: JSON.parse(JSON.stringify(qr || [])).slice(0, 3) };
+        } catch (e) { t.qError = String(e); }
+        out.queryTests.push(t);
+      }
       var doc = window.parent.document;
       var main = doc.querySelector("#main-content-container") || doc.body;
       var nodes = Array.from(main.querySelectorAll("[class*='query'], [class*='embed'], [data-embed]")).slice(0, 8);
