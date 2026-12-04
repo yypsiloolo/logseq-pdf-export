@@ -15,7 +15,7 @@
     return { text: (STATUS_LABEL[key] || status.toUpperCase()) + " ", bold: true, fontSize: 8.5, color: STATUS_COLOR[key] || "#555555" };
   }
 
-  function blockNode(b, opts) {
+  function blockNode(b, opts, depth) {
     var stack = [];
     var nodes = b.asset && b.asset.dataUrl ? [] : md.blockContent(b.text, { heading: b.heading });
     var tags = b.tags.filter(function (t) { return !(b.asset && t === "Asset") && !(b.status && t === "Task"); });
@@ -29,7 +29,7 @@
 
     if (b.asset) {
       if (b.asset.dataUrl) {
-        var maxW = opts.contentWidth || 480;
+        var maxW = (opts.contentWidth || 480) - 18 * (depth + 1);
         var w = b.asset.width ? Math.min(b.asset.width, maxW) : maxW;
         var img = { image: b.asset.dataUrl, width: w, margin: [0, 3, 0, 3] };
         if (b.asset.height && b.asset.width && b.asset.height * (w / b.asset.width) > 650) img = { image: b.asset.dataUrl, fit: [w, 650], margin: [0, 3, 0, 3] };
@@ -49,13 +49,13 @@
     if (tags.length) {
       stack.push({ text: tags.map(function (t) { return { text: "#" + t + "  ", color: "#1a5fb4" }; }), fontSize: 9, margin: [0, 1, 0, 1] });
     }
-    var kids = blockList(b.children, opts);
+    var kids = blockList(b.children, opts, depth + 1);
     if (kids) stack.push(kids);
     return stack.length === 1 ? stack[0] : { stack: stack };
   }
 
-  function blockList(blocks, opts) {
-    var items = blocks.filter(blockHasContent).map(function (b) { return blockNode(b, opts); });
+  function blockList(blocks, opts, depth) {
+    var items = blocks.filter(blockHasContent).map(function (b) { return blockNode(b, opts, depth); });
     if (!items.length) return null;
     return { ul: items, margin: [0, 1, 0, 1], markerColor: "#666666" };
   }
@@ -65,14 +65,15 @@
     opts = opts || {};
     var pageSize = opts.pageSize || "A4";
     var content = [{ text: model.title || "", fontSize: 24, bold: true, margin: [0, 0, 0, 6] }];
-    if (model.tags && model.tags.length) content.push({ text: model.tags.map(function (t) { return { text: "#" + t + "  ", color: "#1a5fb4" }; }), fontSize: 10, margin: [0, 0, 0, 4] });
+    var pageTags = (model.tags || []).filter(function (t) { return t !== "Page"; });
+    if (pageTags.length) content.push({ text: pageTags.map(function (t) { return { text: "#" + t + "  ", color: "#1a5fb4" }; }), fontSize: 10, margin: [0, 0, 0, 4] });
     if (model.props && model.props.length) {
       content.push({
         margin: [0, 0, 0, 8],
         stack: model.props.map(function (r) { return { text: [{ text: r[0] + ": ", bold: true, color: "#555555" }, { text: md.inline(r[1]) }], fontSize: 10 }; }),
       });
     }
-    var list = blockList(model.blocks || [], { contentWidth: pageSize === "Letter" ? 490 : 495 });
+    var list = blockList(model.blocks || [], { contentWidth: pageSize === "Letter" ? 490 : 495 }, 0);
     if (list) content.push(list);
     return {
       pageSize: pageSize,
