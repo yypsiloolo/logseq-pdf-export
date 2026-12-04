@@ -19,6 +19,12 @@
       "\\^\\^(?<mark2>.+?)\\^\\^",
       "\\*(?<ital>[^*\\s](?:[^*]*[^*\\s])?)\\*",
       "(?<![\\w])_(?<ital2>[^_\\s](?:[^_]*[^_\\s])?)_(?![\\w])",
+      "<(?:ins|u)>(?<hunder>.+?)<\\/(?:ins|u)>",
+      "<(?:b|strong)>(?<hbold>.+?)<\\/(?:b|strong)>",
+      "<(?:i|em)>(?<hital>.+?)<\\/(?:i|em)>",
+      "<(?:del|s|strike)>(?<hstrike>.+?)<\\/(?:del|s|strike)>",
+      "<mark>(?<hmark>.+?)<\\/mark>",
+      "<br\\s*\\/?>(?<hbr>)",
       "(?<url>https?:\\/\\/[^\\s<>)\\]]+)",
     ].join("|"),
     "g"
@@ -37,7 +43,7 @@
       last = m.index + m[0].length;
       var g = m.groups;
       if (g.codetext !== undefined) {
-        out.push(Object.assign({}, base, { text: g.codetext, background: "#eeeeee", color: "#a31515" }));
+        out.push(Object.assign({}, base, { text: g.codetext, font: "RobotoMono", fontSize: (base.fontSize || 11) * 0.9, background: "#eeeeee", color: "#a31515" }));
       } else if (g.imgurl !== undefined) {
         out.push(Object.assign({}, base, { text: "[Bild: " + (g.imgalt || g.imgurl) + "]", italics: true, color: "#777777" }));
       } else if (g.linkurl !== undefined) {
@@ -48,6 +54,18 @@
         out.push(Object.assign({}, base, { text: g.pageref, color: LINK }));
       } else if (g.tag !== undefined) {
         out.push(Object.assign({}, base, { text: "#" + g.tag, color: LINK }));
+      } else if (g.hunder !== undefined) {
+        out = out.concat(inline(g.hunder, Object.assign({}, base, { decoration: "underline" })));
+      } else if (g.hbold !== undefined) {
+        out = out.concat(inline(g.hbold, Object.assign({}, base, { bold: true })));
+      } else if (g.hital !== undefined) {
+        out = out.concat(inline(g.hital, Object.assign({}, base, { italics: true })));
+      } else if (g.hstrike !== undefined) {
+        out = out.concat(inline(g.hstrike, Object.assign({}, base, { decoration: "lineThrough" })));
+      } else if (g.hmark !== undefined) {
+        out = out.concat(inline(g.hmark, Object.assign({}, base, { background: "#fff3a0" })));
+      } else if (g.hbr !== undefined) {
+        out.push(Object.assign({}, base, { text: "\n" }));
       } else if (g.url !== undefined) {
         out.push(Object.assign({}, base, { text: g.url, color: LINK, decoration: "underline", link: g.url }));
       } else if (g.bold !== undefined || g.bold2 !== undefined) {
@@ -97,7 +115,7 @@
 
   function codeNode(lines) {
     return {
-      table: { widths: ["*"], body: [[{ text: lines.join("\n") || " ", fontSize: 9, margin: [4, 3, 4, 3], preserveLeadingSpaces: true }]] },
+      table: { widths: ["*"], body: [[{ text: lines.join("\n") || " ", font: "RobotoMono", fontSize: 8.5, margin: [4, 3, 4, 3], preserveLeadingSpaces: true }]] },
       layout: { hLineWidth: function () { return 0; }, vLineWidth: function () { return 0; }, fillColor: function () { return "#f4f4f4"; } },
       margin: [0, 3, 0, 3],
     };

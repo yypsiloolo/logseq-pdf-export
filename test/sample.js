@@ -22,6 +22,7 @@ props.z1 = { ":block/tags": ["Quote"] };
 tree.push({ uuid: "p1", content: "Dringend **fett** und *kursiv*, ~~weg~~, `code`, [[Seite]]", children: [] });
 props.p1 = { ":logseq.property/priority": "Urgent" };
 tree.push({ uuid: "c1", content: "const a = 1;\nconsole.log(a);", ":logseq.property.node/display-type": "code", children: [] });
+tree.push({ uuid: "h1", content: "Mit <ins>unterstrichen</ins>, <b>fett</b>, <mark>markiert</mark> und `Inline-Code`.", children: [] });
 const ctx = {
   getProps: async (u) => props[u] || {},
   propName: async () => "test eigenschaft",
@@ -41,6 +42,9 @@ const ctx = {
   pdfmake.addFonts({ Roboto: {
     normal: path.join(dir, "Roboto-Regular.ttf"), bold: path.join(dir, "Roboto-Medium.ttf"),
     italics: path.join(dir, "Roboto-Italic.ttf"), bolditalics: path.join(dir, "Roboto-MediumItalic.ttf") } });
+  const mono = path.join(__dirname, "../vendor/fonts");
+  pdfmake.addFonts({ RobotoMono: { normal: path.join(mono, "RobotoMono-Regular.ttf"), bold: path.join(mono, "RobotoMono-Bold.ttf"),
+    italics: path.join(mono, "RobotoMono-Italic.ttf"), bolditalics: path.join(mono, "RobotoMono-Bold.ttf") } });
   const out = path.join(__dirname, "out/sample.pdf");
   await pdfmake.createPdf(doc).write(out);
   console.log("geschrieben:", out, fs.statSync(out).size, "Bytes");

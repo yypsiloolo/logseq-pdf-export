@@ -143,7 +143,8 @@
     if (!e) return { title: "?", error: "Ziel nicht gefunden" };
     var title = e.title || e.content || e.name || "";
     var isPage = !!e.name;
-    if (state.stack.indexOf(e.uuid) !== -1 || state.stack.length >= 4) { note("embed-cycle", title); return { title: title, cycle: true }; }
+    var seen = state.stack.filter(function (x) { return x === e.uuid; }).length;
+    if (seen >= 2 || state.stack.length >= 4) { note("embed-cycle", title); return { title: title, cycle: true }; }
     var next = { stack: state.stack.concat(e.uuid) };
     var tree = isPage ? (await logseq.Editor.getPageBlocksTree(e.uuid)) || [] : [await logseq.Editor.getBlock(e.uuid, { includeChildren: true })];
     return { title: title, isPage: isPage, blocks: await M.buildBlocks(tree.filter(Boolean), ctx, next) };
